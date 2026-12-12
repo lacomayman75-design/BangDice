@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bang! The Dice Game - Việt Hóa (Single File)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: radial-gradient(circle at top, #3e2718, #1b1009); color: #f4e8d1; min-height: 100vh; padding: 12px; }
+    .screen { display: none; max-width: 1150px; margin: 0 auto; }
+    .screen.active { display: block; }
+    .western-panel { background: #2c1b10; border: 2px solid #8c5828; border-radius: 10px; padding: 16px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6); }
+    h1 { color: #f6c453; text-align: center; font-size: 1.8rem; letter-spacing: 1px; }
+    .subtitle { text-align: center; color: #cbb595; margin-bottom: 16px; font-size: 0.9rem; }
+    .setup-box { max-width: 720px; margin: 24px auto; }
+    .setup-controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    select, input[type="text"] { background: #1d1109; color: #f4e8d1; border: 1px solid #8c5828; padding: 8px 10px; border-radius: 6px; font-size: 0.95rem; }
+    .quick-presets { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .seat-item { background: #1f130b; border: 1px solid #6b421e; padding: 10px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .seat-item input { width: 55%; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 9px 14px; font-weight: bold; transition: transform 0.1s, opacity 0.2s; }
+    button:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.92; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: #c84b28; color: #fff; }
+    .btn-secondary { background: #5c3d24; color: #f4e8d1; }
+    .btn-warning { background: #d9821e; color: #1b1009; }
+    .btn-danger { background: #8f1d1d; color: #fff; }
+    .btn-small { padding: 6px 10px; font-size: 0.85rem; background: #4e331e; color: #f4e8d1; }
+    .btn-large { width: 100%; padding: 13px; font-size: 1.05rem; }
+
+    .privacy-box { max-width: 480px; margin: 50px auto; text-align: center; }
+    .role-card-display { background: #1d1109; border: 2px dashed #d9821e; border-radius: 8px; padding: 16px; margin: 16px 0; }
+    .role-badge { display: inline-block; padding: 5px 14px; border-radius: 20px; font-weight: bold; background: #c84b28; margin-bottom: 8px; }
+    .role-card-display hr { border: 0; border-top: 1px solid #5c3d24; margin: 12px 0; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #23150c; border: 1px solid #754922; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+    .top-info { display: flex; gap: 16px; align-items: center; }
+    .badge-arrows { background: #472814; padding: 4px 10px; border-radius: 6px; border: 1px solid #a8642a; }
+
+    .players-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .player-card { background: #24160d; border: 2px solid #5e3b1d; border-radius: 8px; padding: 10px; position: relative; transition: all 0.2s; }
+    .player-card.active-turn { border-color: #f6c453; box-shadow: 0 0 12px rgba(246, 196, 83, 0.45); }
+    .player-card.dead { opacity: 0.45; filter: grayscale(85%); }
+    .player-card.targetable { border-color: #ff4747; cursor: pointer; animation: pulseTarget 1s infinite alternate; }
+    @keyframes pulseTarget { from { box-shadow: 0 0 5px #ff4747; } to { box-shadow: 0 0 16px #ff4747; } }
+    .p-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 4px; }
+    .p-role-tag { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: #4e331e; }
+    .p-role-tag.sheriff { background: #d9821e; color: #1b1009; }
+    .p-char { font-size: 0.85rem; color: #f6c453; font-weight: bold; }
+    .p-stats { display: flex; gap: 12px; margin: 6px 0; font-size: 0.9rem; }
+    .p-skill { font-size: 0.78rem; color: #cbb595; line-height: 1.3; }
+    .center-arena { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+    @media (max-width: 800px) { .center-arena { grid-template-columns: 1fr; } }
+    .dice-header { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.92rem; color: #f6c453; }
+    .dice-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .die { width: 74px; height: 74px; background: #f4e8d1; color: #2b1a0e; border: 3px solid #8c5828; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; user-select: none; transition: transform 0.15s; }
+    .die .die-icon { font-size: 1.7rem; }
+    .die .die-label { font-size: 0.7rem; font-weight: bold; text-align: center; }
+    .die.kept { border-color: #2ecc71; background: #dff9e8; transform: translateY(-5px); }
+    .die.locked-dynamite { border-color: #e74c3c; background: #fadbd8; cursor: not-allowed; }
+    .die.used { opacity: 0.35; cursor: default; }
+    .control-buttons { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .skill-bar { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .pending-box { text-align: center; font-size: 0.9rem; color: #ffd166; min-height: 24px; }
+    .log-panel h3 { font-size: 1rem; color: #f6c453; margin-bottom: 8px; }
+    .log-list { height: 230px; overflow-y: auto; background: #1a0f08; border: 1px solid #5c3d24; border-radius: 6px; padding: 8px; font-size: 0.84rem; display: flex; flex-direction: column; gap: 5px; }
+    .log-entry { border-bottom: 1px solid #2b190e; padding-bottom: 4px; }
+    .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; z-index: 999; }
+    .modal.hidden, .hidden { display: none !important; }
+    .modal-content { max-width: 480px; width: 92%; text-align: center; }
+    .final-roles { text-align: left; background: #1a0f08; padding: 10px; border-radius: 6px; margin: 12px 0; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div id="setup-screen" class="screen active">
+    <div class="western-panel setup-box">
+      <h1>🤠 BANG! THE DICE GAME</h1>
+      <p class="subtitle">Giả lập Boardgame Miền Tây • Đấu AI &amp; Nhiều Người Chơi</p>
+      <div class="setup-controls">
+        <label>Số lượng người chơi:
+          <select id="player-count" onchange="renderSeatConfig()">
+            <option value="4">4 Người (1 Sheriff, 2 Outlaw, 1 Renegade)</option>
+            <option value="5" selected>5 Người (1 Sheriff, 1 Deputy, 2 Outlaw, 1 Renegade)</option>
+            <option value="6">6 Người (1 Sheriff, 1 Deputy, 3 Outlaw, 1 Renegade)</option>
+            <option value="7">7 Người (1 Sheriff, 2 Deputy, 3 Outlaw, 1 Renegade)</option>
+            <option value="8">8 Người (1 Sheriff, 2 Deputy, 3 Outlaw, 2 Renegade)</option>
+          </select>
+        </label>
+        <div class="quick-presets">
+          <button type="button" class="btn-secondary" onclick="applyPreset('ai')">Chế độ 1 Người vs AI</button>
+          <button type="button" class="btn-secondary" onclick="applyPreset('pvp')">Chế độ Nhiều Người (Pass &amp; Play)</button>
+        </div>
+      </div>
+      <div id="seats-container" class="seats-grid"></div>
+      <button type="button" class="btn-primary btn-large" onclick="startGame()">🔫 BẮT ĐẦU VÁN ĐẤU</button>
+    </div>
+  </div>
+
+  <div id="privacy-screen" class="screen">
+    <div class="western-panel privacy-box">
+      <h2 id="privacy-title">Chuyền máy cho Người chơi 1</h2>
+      <p>Đảm bảo những người khác không nhìn thấy màn hình trước khi xem vai trò của bạn.</p>
+      <div id="role-reveal-area" class="hidden">
+        <div class="role-card-display">
+          <div class="role-badge" id="reveal-role-name">SHERIFF</div>
+          <p id="reveal-role-desc"></p>
+          <hr />
+          <h3 id="reveal-char-name">Nhân vật</h3>
+          <p id="reveal-char-skill"></p>
+        </div>
+        <button type="button" class="btn-primary" onclick="confirmRoleSeen()">Đã hiểu, ẩn bài &amp; Tiếp tục</button>
+      </div>
+      <button type="button" id="btn-show-role" class="btn-primary btn-large" onclick="revealCurrentSeatRole()">👁️ XEM VAI TRÒ CỦA TÔI</button>
+    </div>
+  </div>
+  <div id="game-screen" class="screen">
+    <header class="top-bar">
+      <div class="top-info">
+        <span class="badge-arrows">🏹 Mũi tên trên bàn: <strong id="board-arrows">9</strong> / 9</span>
+        <span class="badge-turn">Lượt của: <strong id="current-turn-name">-</strong></span>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn-small" onclick="toggleMySecretRole()">🕵️ Soi lại vai trò của tôi</button>
+        <button type="button" class="btn-small btn-danger" onclick="resetToSetup()">🔄 Ván mới</button>
+      </div>
+    </header>
+
+    <section id="players-board" class="players-grid"></section>
+
+    <section class="center-arena">
+      <div class="dice-panel western-panel">
+        <div class="dice-header">
+          <span id="roll-counter">Lần đổ: 0 / 3</span>
+          <span id="action-hint">Nhấn "Đổ xúc xắc" để bắt đầu lượt</span>
+        </div>
+        <div id="dice-container" class="dice-row"></div>
+        <div id="skill-toggles" class="skill-bar"></div>
+        <div class="control-buttons">
+          <button type="button" id="btn-roll" class="btn-primary" onclick="rollDice()">🎲 Đổ xúc xắc</button>
+          <button type="button" id="btn-resolve" class="btn-warning" onclick="startResolvePhase()" disabled>✅ Chốt &amp; Dùng xúc xắc</button>
+          <button type="button" id="btn-end-turn" class="btn-secondary" onclick="endTurn()" disabled>⏭️ Kết thúc lượt</button>
+        </div>
+        <div id="pending-actions" class="pending-box"></div>
+      </div>
+
+      <div class="log-panel western-panel">
+        <h3>📜 Nhật ký thị trấn</h3>
+        <div id="game-log" class="log-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="gameover-modal" class="modal hidden">
+    <div class="western-panel modal-content">
+      <h2 id="winner-title">🏆 CHIẾN THẮNG!</h2>
+      <p id="winner-desc"></p>
+      <div id="final-roles-list" class="final-roles"></div>
+      <button type="button" class="btn-primary" onclick="resetToSetup()">Chơi ván mới</button>
+    </div>
+  </div>
+  <script>
+    const ROLE_DISTRIBUTIONS = {
+      4: ["Sheriff", "Outlaw", "Outlaw", "Renegade"],
+      5: ["Sheriff", "Deputy", "Outlaw", "Outlaw", "Renegade"],
+      6: ["Sheriff", "Deputy", "Outlaw", "Outlaw", "Outlaw", "Renegade"],
+      7: ["Sheriff", "Deputy", "Deputy", "Outlaw", "Outlaw", "Outlaw", "Renegade"],
+      8: ["Sheriff", "Deputy", "Deputy", "Outlaw", "Outlaw", "Outlaw", "Renegade", "Renegade"]
+    };
+
+    const ROLE_INFO = {
+      Sheriff: { name: "Cảnh Sát Trưởng", desc: "Lật ngửa vai trò, +2 máu tối đa. Thắng khi tiêu diệt toàn bộ Tội phạm & Kẻ phản bội." },
+      Deputy: { name: "Cảnh Sát Phó", desc: "Bảo vệ Cảnh sát trưởng. Thắng khi toàn bộ Tội phạm & Kẻ phản bội bị tiêu diệt." },
+      Outlaw: { name: "Tội Phạm", desc: "Thắng ngay lập tức khi Cảnh sát trưởng bị hạ gục (kể cả khi tất cả cùng chết)." },
+      Renegade: { name: "Kẻ Phản Bội", desc: "Thắng khi là người DUY NHẤT còn sống sót cuối cùng trên bàn." }
+    };
+
+    const DICE_FACES = [
+      { id: "arrow", icon: "🏹", label: "Mũi tên" },
+      { id: "dynamite", icon: "🧨", label: "Thuốc nổ" },
+      { id: "bull1", icon: "🎯", label: "Hồng tâm 1" },
+      { id: "bull2", icon: "🔭", label: "Hồng tâm 2" },
+      { id: "beer", icon: "🍺", label: "Bia" },
+      { id: "gatling", icon: "🔫", label: "Súng máy" }
+    ];
+    const CHARACTERS = [
+      { id: "bart", name: "Bart Cassidy", hp: 8, skill: "Có thể nhận 1 Mũi tên thay vì mất 1 máu (trừ sát thương Người da đỏ, Thuốc nổ hoặc mũi tên thứ 9)." },
+      { id: "blackjack", name: "Black Jack", hp: 8, skill: "Được phép đổ lại mặt Thuốc nổ (trừ khi đã đổ ra 3 Thuốc nổ cùng lúc)." },
+      { id: "calamity", name: "Calamity Janet", hp: 8, skill: "Có thể dùng mặt Hồng tâm 1 như Hồng tâm 2 và ngược lại." },
+      { id: "elgringo", name: "El Gringo", hp: 7, skill: "Khi người khác làm bạn mất máu, kẻ đó phải lấy 1 Mũi tên (trừ Thuốc nổ & Người da đỏ)." },
+      { id: "jesse", name: "Jesse Jones", hp: 9, skill: "Nếu đang có 4 máu trở xuống, mỗi mặt Bia dùng cho chính mình sẽ hồi 2 máu." },
+      { id: "jourdonnais", name: "Jourdonnais", hp: 7, skill: "Không bao giờ mất quá 1 máu mỗi lần Người da đỏ tấn công." },
+      { id: "kit", name: "Kit Carlson", hp: 7, skill: "Mỗi mặt Súng máy có thể bỏ đi 1 Mũi tên của bất kỳ ai. Đủ 3 mặt vẫn kích hoạt Gatling." },
+      { id: "lucky", name: "Lucky Duke", hp: 8, skill: "Có thêm 1 lần đổ lại xúc xắc mỗi lượt (tổng cộng tối đa 4 lần đổ)." },
+      { id: "paul", name: "Paul Regret", hp: 9, skill: "Miễn nhiễm hoàn toàn với sát thương từ Súng máy (Gatling) của người khác." },
+      { id: "pedro", name: "Pedro Ramirez", hp: 8, skill: "Mỗi lần mất 1 máu, được bỏ đi 1 token Mũi tên của bản thân (vẫn bị trừ máu)." },
+      { id: "rose", name: "Rose Doolan", hp: 9, skill: "Tăng tầm bắn +1: dùng Hồng tâm 1 bắn tầm 2, dùng Hồng tâm 2 bắn tầm 3." },
+      { id: "sid", name: "Sid Ketchum", hp: 8, skill: "Đầu lượt chơi của mình, chọn 1 người bất kỳ (kể cả bản thân) để hồi 1 máu." },
+      { id: "slab", name: "Slab The Killer", hp: 8, skill: "1 lần/lượt, dùng 1 mặt Bia để nhân đôi sát thương 1 mặt Hồng tâm 1/2 cùng mục tiêu." },
+      { id: "suzy", name: "Suzy Lafayette", hp: 8, skill: "Nếu cuối lượt không có mặt Hồng tâm 1 hoặc 2 nào, bạn được hồi 2 máu." },
+      { id: "vulture", name: "Vulture Sam", hp: 9, skill: "Mỗi khi có người chơi khác bị loại khỏi ván đấu, bạn được hồi 2 máu." },
+      { id: "willy", name: "Willy The Kid", hp: 8, skill: "Chỉ cần 2 mặt Súng máy để kích hoạt Gatling (tối đa 1 lần/lượt)." }
+    ];
+    let gameState = {
+      players: [],
+      boardArrows: 9,
+      currentTurnIndex: 0,
+      rollCount: 0,
+      dice: [],
+      phase: "ROLL",
+      selectedDieIndex: null,
+      slabDoubleActive: false,
+      slabUsedThisTurn: false,
+      sidUsedThisTurn: false,
+      privacyQueue: [],
+      gameOver: false
+    };
+
+    function renderSeatConfig() {
+      const count = parseInt(document.getElementById("player-count").value, 10);
+      const container = document.getElementById("seats-container");
+      container.innerHTML = "";
+      for (let i = 0; i < count; i++) {
+        const isHuman = i === 0;
+        const div = document.createElement("div");
+        div.className = "seat-item";
+        div.innerHTML = `
+          <input type="text" id="seat-name-${i}" value="${isHuman ? "Bạn (Người 1)" : "Bot Cao Bồi " + i}" />
+          <select id="seat-type-${i}">
+            <option value="human" ${isHuman ? "selected" : ""}>👤 Người chơi</option>
+            <option value="ai" ${!isHuman ? "selected" : ""}>🤖 Bot AI</option>
+          </select>
+        `;
+        container.appendChild(div);
+      }
+    }
+
+    function applyPreset(mode) {
+      const count = parseInt(document.getElementById("player-count").value, 10);
+      for (let i = 0; i < count; i++) {
+        const typeSelect = document.getElementById(`seat-type-${i}`);
+        const nameInput = document.getElementById(`seat-name-${i}`);
+        if (mode === "ai") {
+          typeSelect.value = i === 0 ? "human" : "ai";
+          nameInput.value = i === 0 ? "Bạn" : `Bot Cao Bồi ${i}`;
+        } else {
+          typeSelect.value = "human";
+          nameInput.value = `Người chơi ${i + 1}`;
+        }
+      }
+    }
+
+    function shuffle(arr) {
+      return [...arr].sort(() => Math.random() - 0.5);
+    }
+    function startGame() {
+      const count = parseInt(document.getElementById("player-count").value, 10);
+      const roles = shuffle(ROLE_DISTRIBUTIONS[count]);
+      const chars = shuffle(CHARACTERS).slice(0, count);
+
+      gameState.players = [];
+      gameState.boardArrows = 9;
+      gameState.gameOver = false;
+      document.getElementById("game-log").innerHTML = "";
+      document.getElementById("gameover-modal").classList.add("hidden");
+
+      for (let i = 0; i < count; i++) {
+        const name = document.getElementById(`seat-name-${i}`).value.trim() || `Người ${i + 1}`;
+        const isAI = document.getElementById(`seat-type-${i}`).value === "ai";
+        const role = roles[i];
+        const char = chars[i];
+        const maxHp = role === "Sheriff" ? char.hp + 2 : char.hp;
+
+        gameState.players.push({ id: i, name, isAI, role, char, hp: maxHp, maxHp, arrows: 0, alive: true });
+      }
+
+      gameState.currentTurnIndex = gameState.players.findIndex(p => p.role === "Sheriff");
+      gameState.privacyQueue = gameState.players.filter(p => !p.isAI).map(p => p.id);
+
+      if (gameState.privacyQueue.length > 0) {
+        switchScreen("privacy-screen");
+        prepareNextPrivacyScreen();
+      } else {
+        beginMatch();
+      }
+    }
+
+    function prepareNextPrivacyScreen() {
+      const nextId = gameState.privacyQueue[0];
+      const player = gameState.players[nextId];
+      document.getElementById("privacy-title").textContent = `Chuyền máy cho: ${player.name}`;
+      document.getElementById("role-reveal-area").classList.add("hidden");
+      document.getElementById("btn-show-role").classList.remove("hidden");
+    }
+
+    function revealCurrentSeatRole() {
+      const nextId = gameState.privacyQueue[0];
+      const player = gameState.players[nextId];
+      document.getElementById("reveal-role-name").textContent = ROLE_INFO[player.role].name;
+      document.getElementById("reveal-role-desc").textContent = ROLE_INFO[player.role].desc;
+      document.getElementById("reveal-char-name").textContent = `${player.char.name} (${player.maxHp} Máu)`;
+      document.getElementById("reveal-char-skill").textContent = player.char.skill;
+      document.getElementById("btn-show-role").classList.add("hidden");
+      document.getElementById("role-reveal-area").classList.remove("hidden");
+    }
+
+    function confirmRoleSeen() {
+      gameState.privacyQueue.shift();
+      if (gameState.privacyQueue.length > 0) prepareNextPrivacyScreen();
+      else beginMatch();
+    }
+    function beginMatch() {
+      switchScreen("game-screen");
+      const sheriff = gameState.players[gameState.currentTurnIndex];
+      addLog(`🤠 Ván đấu bắt đầu! ${sheriff.name} là Cảnh sát trưởng (${sheriff.maxHp} máu) và đi trước.`);
+      startTurn();
+    }
+
+    function switchScreen(screenId) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(screenId).classList.add("active");
+    }
+
+    function resetToSetup() {
+      document.getElementById("gameover-modal").classList.add("hidden");
+      switchScreen("setup-screen");
+    }
+
+    function startTurn() {
+      if (gameState.gameOver) return;
+      const p = gameState.players[gameState.currentTurnIndex];
+      if (!p.alive) {
+        nextTurnIndex();
+        startTurn();
+        return;
+      }
+
+      gameState.rollCount = 0;
+      gameState.phase = "ROLL";
+      gameState.selectedDieIndex = null;
+      gameState.slabDoubleActive = false;
+      gameState.slabUsedThisTurn = false;
+      gameState.sidUsedThisTurn = false;
+      gameState.dice = Array.from({ length: 5 }, () => ({ face: null, kept: false, used: false }));
+
+      addLog(`--- Lượt của ${p.name} (${p.char.name}) ---`);
+      updateUI();
+
+      if (p.isAI) {
+        setTimeout(() => runAITurn(), 900);
+      }
+    }
+
+    function getMaxRolls(player) {
+      return player.char.id === "lucky" ? 4 : 3;
+    }
+    function rollDice() {
+      const p = gameState.players[gameState.currentTurnIndex];
+      const maxRolls = getMaxRolls(p);
+      if (gameState.phase !== "ROLL" || gameState.rollCount >= maxRolls) return;
+
+      gameState.rollCount++;
+      let newArrows = 0;
+
+      gameState.dice.forEach(d => {
+        const isLockedDynamite = d.face === "dynamite" && p.char.id !== "blackjack";
+        if (!d.kept && !isLockedDynamite) {
+          const randomFace = DICE_FACES[Math.floor(Math.random() * DICE_FACES.length)].id;
+          d.face = randomFace;
+          if (randomFace === "arrow") newArrows++;
+        }
+      });
+
+      for (let i = 0; i < newArrows; i++) {
+        if (gameState.gameOver) break;
+        giveArrow(p);
+      }
+
+      const dynamiteCount = gameState.dice.filter(d => d.face === "dynamite").length;
+      if (dynamiteCount >= 3) {
+        addLog(`💥 ${p.name} dính 3 Thuốc nổ! Mất 1 máu và buộc phải dừng đổ xúc xắc.`);
+        damagePlayer(p, 1, null, "dynamite");
+        gameState.dice.forEach(d => { if (d.face === "dynamite") d.used = true; });
+        if (!gameState.gameOver && p.alive) startResolvePhase();
+        else if (!gameState.gameOver) endTurn();
+        return;
+      }
+
+      if (gameState.rollCount >= maxRolls) {
+        addLog(`🎲 ${p.name} đã dùng hết ${maxRolls} lần đổ.`);
+        startResolvePhase();
+      } else {
+        updateUI();
+      }
+    }
+
+    function toggleKeepDie(index) {
+      const p = gameState.players[gameState.currentTurnIndex];
+      if (p.isAI || gameState.phase !== "ROLL" || gameState.rollCount === 0) return;
+      const die = gameState.dice[index];
+      if (die.face === "dynamite" && p.char.id !== "blackjack") return;
+      die.kept = !die.kept;
+      updateUI();
+    }
+    function giveArrow(player) {
+      if (!player.alive) return;
+      player.arrows++;
+      gameState.boardArrows--;
+      addLog(`🏹 ${player.name} nhận 1 Mũi tên (còn ${gameState.boardArrows} mũi tên trên bàn).`);
+
+      if (gameState.boardArrows <= 0) {
+        addLog(`🔥 Đã hết 9 Mũi tên! NGƯỜI DA ĐỎ TẤN CÔNG TOÀN THỊ TRẤN!`);
+        gameState.players.forEach(target => {
+          if (target.alive && target.arrows > 0) {
+            let dmg = target.arrows;
+            if (target.char.id === "jourdonnais" && dmg > 1) {
+              dmg = 1;
+              addLog(`🛡️ Jourdonnais chỉ chịu tối đa 1 sát thương từ Người da đỏ.`);
+            }
+            damagePlayer(target, dmg, null, "indians");
+          }
+          target.arrows = 0;
+        });
+        gameState.boardArrows = 9;
+      }
+    }
+    function startResolvePhase() {
+      const p = gameState.players[gameState.currentTurnIndex];
+      gameState.phase = "RESOLVE";
+
+      gameState.dice.forEach(d => {
+        if (d.face === "arrow" || d.face === "dynamite") d.used = true;
+      });
+
+      const hasBullseye = gameState.dice.some(d => d.face === "bull1" || d.face === "bull2");
+      if (p.char.id === "suzy" && !hasBullseye && p.alive) {
+        healPlayer(p, 2);
+        addLog(`✨ Suzy Lafayette không đổ ra Hồng tâm nào nên được hồi 2 máu!`);
+      }
+
+      const gatlingDice = gameState.dice.filter(d => d.face === "gatling");
+      const neededGatling = p.char.id === "willy" ? 2 : 3;
+
+      if (gatlingDice.length >= neededGatling) {
+        addLog(`🔫 ${p.name} kích hoạt SÚNG MÁY (Gatling)! Bắn 1 sát thương lên tất cả người khác và xả hết Mũi tên.`);
+        p.arrows = 0;
+        gameState.players.forEach(target => {
+          if (target.alive && target.id !== p.id) {
+            if (target.char.id === "paul") {
+              addLog(`🛡️ Paul Regret miễn nhiễm hoàn toàn với Súng máy!`);
+            } else {
+              damagePlayer(target, 1, p, "gatling");
+            }
+          }
+        });
+        if (p.char.id !== "kit") gatlingDice.forEach(d => (d.used = true));
+      } else if (p.char.id !== "kit") {
+        gatlingDice.forEach(d => (d.used = true));
+      }
+
+      selectNextUnusedDie();
+      updateUI();
+    }
+
+    function selectNextUnusedDie() {
+      const idx = gameState.dice.findIndex(d => !d.used);
+      gameState.selectedDieIndex = idx !== -1 ? idx : null;
+      if (idx === -1) gameState.phase = "DONE";
+    }
+
+    function selectDieToUse(index) {
+      const p = gameState.players[gameState.currentTurnIndex];
+      if (p.isAI || gameState.phase !== "RESOLVE" || gameState.dice[index].used) return;
+      gameState.selectedDieIndex = index;
+      updateUI();
+    }
+
+
+
+    function getValidTargets(attacker, dieFace) {
+      const alivePlayers = gameState.players.filter(p => p.alive);
+      if (dieFace === "beer") return alivePlayers;
+      if (dieFace === "gatling" && attacker.char.id === "kit") {
+        return alivePlayers.filter(p => p.arrows > 0);
+      }
+
+      if (dieFace !== "bull1" && dieFace !== "bull2") return [];
+
+      const n = alivePlayers.length;
+      if (n <= 1) return [];
+
+      const myPos = alivePlayers.findIndex(p => p.id === attacker.id);
+      let distances = [];
+
+      const isRose = attacker.char.id === "rose";
+      const isCalamity = attacker.char.id === "calamity";
+
+      if (isCalamity) {
+
+      } else if (dieFace === "bull1") {
+        distances = isRose ? new Array(2, 3) : new Array(1, 2);
+
+
+        distances = [isRose ? 2 : 1];
+      } else if (dieFace === "bull2") {
+        distances = [isRose ? 3 : 2];
+      }
+
+      const targetIds = new Set();
+      distances.forEach(dist => {
+        const effectiveDist = dist >= n ? 1 : dist;
+        const leftIdx = (myPos - effectiveDist + n) % n;
+        const rightIdx = (myPos + effectiveDist) % n;
+        if (alivePlayers[leftIdx].id !== attacker.id) targetIds.add(alivePlayers[leftIdx].id);
+        if (alivePlayers[rightIdx].id !== attacker.id) targetIds.add(alivePlayers[rightIdx].id);
+      });
+
+      return alivePlayers.filter(p => targetIds.has(p.id));
+    }
+
+
+
+    function onPlayerCardClick(targetId) {
+      const p = gameState.players[gameState.currentTurnIndex];
+      if (p.isAI || gameState.gameOver) return;
+
+      if (gameState.phase === "ROLL" && p.char.id === "sid" && !gameState.sidUsedThisTurn) {
+        const target = gameState.players[targetId];
+        if (target.alive) {
+          healPlayer(target, 1);
+          gameState.sidUsedThisTurn = true;
+          addLog(`💚 Sid Ketchum dùng kỹ năng đầu lượt hồi 1 máu cho ${target.name}.`);
+          updateUI();
+        }
+        return;
+      }
+
+      if (gameState.phase !== "RESOLVE" || gameState.selectedDieIndex === null) return;
+      const die = gameState.dice[gameState.selectedDieIndex];
+      const validTargets = getValidTargets(p, die.face);
+      if (!validTargets.some(t => t.id === targetId)) return;
+
+      applyDieOnTarget(p, die, gameState.players[targetId]);
+    }
+
+    function applyDieOnTarget(attacker, die, target) {
+      if (die.face === "beer") {
+        const amount = attacker.char.id === "jesse" && attacker.hp <= 4 && target.id === attacker.id ? 2 : 1;
+        healPlayer(target, amount);
+        addLog(`🍺 ${attacker.name} dùng Bia hồi ${amount} máu cho ${target.name}.`);
+        die.used = true;
+      } else if (die.face === "gatling" && attacker.char.id === "kit") {
+        if (target.arrows > 0) {
+          target.arrows--;
+          gameState.boardArrows++;
+          addLog(`🪶 Kit Carlson bỏ 1 Mũi tên của ${target.name}.`);
+        }
+        die.used = true;
+      } else if (die.face === "bull1" || die.face === "bull2") {
+        let dmg = 1;
+        if (gameState.slabDoubleActive) {
+          dmg = 2;
+          gameState.slabDoubleActive = false;
+          gameState.slabUsedThisTurn = true;
+          const beerDie = gameState.dice.find(d => !d.used && d.face === "beer");
+          if (beerDie) beerDie.used = true;
+          addLog(`🔥 Slab The Killer hy sinh 1 Bia để bắn GẤP ĐÔI (2 sát thương)!`);
+        }
+        addLog(`🎯 ${attacker.name} bắn ${target.name} gây ${dmg} sát thương!`);
+        die.used = true;
+        damagePlayer(target, dmg, attacker, "shot");
+      }
+
+      selectNextUnusedDie();
+      updateUI();
+    }
+    function damagePlayer(target, amount, attacker, source) {
+      if (!target.alive) return;
+
+      for (let i = 0; i < amount; i++) {
+        if (!target.alive) break;
+
+        if (target.char.id === "bart" && source === "shot" && gameState.boardArrows > 1) {
+          if (target.isAI || confirm("Bart Cassidy: Bạn có muốn nhận 1 Mũi tên thay vì mất 1 máu không?")) {
+            giveArrow(target);
+            continue;
+          }
+        }
+
+        target.hp--;
+
+        if (target.char.id === "pedro" && target.arrows > 0) {
+          target.arrows--;
+          gameState.boardArrows++;
+          addLog(`🪶 Pedro Ramirez mất máu nên được bỏ 1 Mũi tên.`);
+        }
+
+        if (target.char.id === "elgringo" && attacker && attacker.alive && source !== "indians" && source !== "dynamite") {
+          addLog(`🦂 Kỹ năng El Gringo: ${attacker.name} phải nhận 1 Mũi tên!`);
+          giveArrow(attacker);
+        }
+
+        if (target.hp <= 0) {
+          target.hp = 0;
+          target.alive = false;
+          gameState.boardArrows += target.arrows;
+          target.arrows = 0;
+          addLog(`💀 ${target.name} (${ROLE_INFO[target.role].name}) đã bị loại khỏi ván đấu!`);
+
+          gameState.players.forEach(p => {
+            if (p.alive && p.char.id === "vulture" && p.id !== target.id) {
+              healPlayer(p, 2);
+              addLog(`🦅 Vulture Sam hồi 2 máu khi thấy ${target.name} gục ngã.`);
+            }
+          });
+          break;
+        }
+      }
+      checkWinCondition();
+    }
+
+    function healPlayer(target, amount) {
+      if (!target.alive) return;
+      target.hp = Math.min(target.maxHp, target.hp + amount);
+    }
+
+    function checkWinCondition() {
+      if (gameState.gameOver) return;
+      const sheriff = gameState.players.find(p => p.role === "Sheriff");
+      const alive = gameState.players.filter(p => p.alive);
+
+      if (!sheriff.alive) {
+        if (alive.length === 1 && alive[0].role === "Renegade") {
+          endGame("🎭 KẺ PHẢN BỘI CHIẾN THẮNG!", `${alive[0].name} là người sống sót duy nhất sau khi hạ gục tất cả!`);
+        } else {
+          endGame("🏴‍☠️ PHE TỘI PHẠM (OUTLAW) CHIẾN THẮNG!", "Cảnh sát trưởng đã bị tiêu diệt!");
+        }
+        return;
+      }
+
+      const enemiesAlive = alive.filter(p => p.role === "Outlaw" || p.role === "Renegade");
+      if (enemiesAlive.length === 0) {
+        endGame("⭐ PHE CẢNH SÁT (SHERIFF & DEPUTY) CHIẾN THẮNG!", "Toàn bộ Tội phạm và Kẻ phản bội đã bị quét sạch khỏi thị trấn!");
+      }
+    }
+
+    function endGame(title, desc) {
+      gameState.gameOver = true;
+      document.getElementById("winner-title").textContent = title;
+      document.getElementById("winner-desc").textContent = desc;
+      document.getElementById("final-roles-list").innerHTML = gameState.players
+        .map(p => `<div>• <strong>${p.name}</strong>: ${ROLE_INFO[p.role].name} (${p.char.name})</div>`)
+        .join("");
+      document.getElementById("gameover-modal").classList.remove("hidden");
+      updateUI();
+    }
+
+    function endTurn() {
+      if (gameState.gameOver) return;
+      const n = gameState.players.length;
+      do {
+        gameState.currentTurnIndex = (gameState.currentTurnIndex + 1) % n;
+      } while (!gameState.players[gameState.currentTurnIndex].alive);
+      startTurn();
+    }
+    function runAITurn() {
+      if (gameState.gameOver) return;
+      const ai = gameState.players[gameState.currentTurnIndex];
+
+      if (ai.char.id === "sid" && !gameState.sidUsedThisTurn) {
+        healPlayer(ai, 1);
+        gameState.sidUsedThisTurn = true;
+        addLog(`💚 ${ai.name} (Sid Ketchum) hồi 1 máu cho bản thân.`);
+      }
+
+      rollDice();
+      if (gameState.gameOver || !ai.alive || gameState.phase !== "ROLL") {
+        setTimeout(() => resolveAIDice(), 900);
+        return;
+      }
+
+      setTimeout(() => {
+        if (gameState.phase === "ROLL") {
+          gameState.dice.forEach(d => {
+            if (d.face === "beer" && ai.hp < ai.maxHp - 1) d.kept = true;
+            if (d.face === "bull1" || d.face === "bull2") d.kept = true;
+            if (d.face === "gatling") d.kept = true;
+          });
+          rollDice();
+        }
+        setTimeout(() => {
+          if (gameState.phase === "ROLL") startResolvePhase();
+          setTimeout(() => resolveAIDice(), 800);
+        }, 800);
+      }, 800);
+    }
+
+    function resolveAIDice() {
+      if (gameState.gameOver) return;
+      const ai = gameState.players[gameState.currentTurnIndex];
+      if (!ai.alive) { endTurn(); return; }
+
+      const unusedIdx = gameState.dice.findIndex(d => !d.used);
+      if (unusedIdx === -1) { setTimeout(() => endTurn(), 600); return; }
+
+      const die = gameState.dice[unusedIdx];
+      const targets = getValidTargets(ai, die.face);
+
+      if (targets.length === 0) {
+        die.used = true;
+      } else {
+        const chosenTarget = chooseAITarget(ai, die.face, targets);
+        applyDieOnTarget(ai, die, chosenTarget);
+      }
+      setTimeout(() => resolveAIDice(), 700);
+    }
+
+    function chooseAITarget(ai, dieFace, targets) {
+      const sheriff = gameState.players.find(p => p.role === "Sheriff");
+      if (dieFace === "beer") {
+        if ((ai.role === "Deputy" || ai.role === "Renegade") && sheriff && sheriff.hp <= 4 && targets.some(t => t.id === sheriff.id)) {
+          return sheriff;
+        }
+        return ai;
+      }
+      if (dieFace === "gatling") {
+        return targets.sort((a, b) => b.arrows - a.arrows)[0];
+      }
+      if (ai.role === "Outlaw" && sheriff && targets.some(t => t.id === sheriff.id)) {
+        return sheriff;
+      }
+      const nonSheriff = targets.filter(t => t.role !== "Sheriff");
+      if ((ai.role === "Deputy" || ai.role === "Renegade") && nonSheriff.length > 0) {
+        return nonSheriff[Math.floor(Math.random() * nonSheriff.length)];
+      }
+      return targets[Math.floor(Math.random() * targets.length)];
+    }
+    function updateUI() {
+      const current = gameState.players[gameState.currentTurnIndex];
+      document.getElementById("board-arrows").textContent = gameState.boardArrows;
+      document.getElementById("current-turn-name").textContent = `${current.name} (${current.char.name})`;
+      document.getElementById("roll-counter").textContent = `Lần đổ: ${gameState.rollCount} / ${getMaxRolls(current)}`;
+
+      const board = document.getElementById("players-board");
+      board.innerHTML = "";
+      const activeDie = gameState.phase === "RESOLVE" && gameState.selectedDieIndex !== null ? gameState.dice[gameState.selectedDieIndex] : null;
+      const validTargets = activeDie && !current.isAI ? getValidTargets(current, activeDie.face) : [];
+
+      gameState.players.forEach(p => {
+        const isTargetable = validTargets.some(t => t.id === p.id) || (!current.isAI && gameState.phase === "ROLL" && current.char.id === "sid" && !gameState.sidUsedThisTurn && p.alive);
+        const card = document.createElement("div");
+        card.className = `player-card ${p.id === current.id ? "active-turn" : ""} ${!p.alive ? "dead" : ""} ${isTargetable ? "targetable" : ""}`;
+        card.onclick = () => onPlayerCardClick(p.id);
+        const roleDisplay = p.role === "Sheriff" || !p.alive || gameState.gameOver
+          ? `<span class="p-role-tag ${p.role === "Sheriff" ? "sheriff" : ""}">${ROLE_INFO[p.role].name}</span>`
+          : `<span class="p-role-tag">Vai trò ẩn</span>`;
+        card.innerHTML = `<div class="p-header"><span>${p.isAI ? "🤖" : "👤"} ${p.name}</span>${roleDisplay}</div><div class="p-char">${p.char.name}</div><div class="p-stats"><span>❤️ ${p.hp}/${p.maxHp}</span><span>🏹 ${p.arrows}</span></div><div class="p-skill">${p.char.skill}</div>`;
+        board.appendChild(card);
+      });
+
+      const diceContainer = document.getElementById("dice-container");
+      diceContainer.innerHTML = "";
+      gameState.dice.forEach((d, idx) => {
+        const faceObj = DICE_FACES.find(f => f.id === d.face);
+        const dieEl = document.createElement("div");
+        const isLockedDyn = d.face === "dynamite" && current.char.id !== "blackjack";
+        const isSelected = gameState.phase === "RESOLVE" && gameState.selectedDieIndex === idx && !d.used;
+        dieEl.className = `die ${d.kept ? "kept" : ""} ${isLockedDyn ? "locked-dynamite" : ""} ${d.used ? "used" : ""}`;
+        if (isSelected) dieEl.style.boxShadow = "0 0 14px #f6c453";
+        dieEl.innerHTML = faceObj ? `<div class="die-icon">${faceObj.icon}</div><div class="die-label">${faceObj.label}</div>` : `<div class="die-icon">❔</div><div class="die-label">Chưa đổ</div>`;
+        dieEl.onclick = () => { if (gameState.phase === "ROLL") toggleKeepDie(idx); else if (gameState.phase === "RESOLVE") selectDieToUse(idx); };
+        diceContainer.appendChild(dieEl);
+      });
+
+      const skillBar = document.getElementById("skill-toggles");
+      skillBar.innerHTML = "";
+      if (!current.isAI && gameState.phase === "RESOLVE" && current.char.id === "slab" && !gameState.slabUsedThisTurn && gameState.dice.some(d => !d.used && d.face === "beer") && gameState.dice.some(d => !d.used && (d.face === "bull1" || d.face === "bull2"))) {
+        const btn = document.createElement("button");
+        btn.className = "btn-small";
+        btn.textContent = gameState.slabDoubleActive ? "🔥 Đang bật bắn x2 (Dùng 1 Bia)" : "🔥 Kích hoạt Slab: Dùng 1 Bia bắn x2";
+        btn.onclick = () => { gameState.slabDoubleActive = !gameState.slabDoubleActive; updateUI(); };
+        skillBar.appendChild(btn);
+      }
+
+      document.getElementById("btn-roll").disabled = current.isAI || gameState.phase !== "ROLL" || gameState.rollCount >= getMaxRolls(current);
+      document.getElementById("btn-resolve").disabled = current.isAI || gameState.phase !== "ROLL" || gameState.rollCount === 0;
+      document.getElementById("btn-end-turn").disabled = current.isAI || gameState.phase === "ROLL";
+
+      const hint = document.getElementById("action-hint");
+      const pending = document.getElementById("pending-actions");
+      if (current.isAI) { hint.textContent = "🤖 Bot AI đang suy nghĩ..."; pending.textContent = ""; }
+      else if (gameState.phase === "ROLL") {
+        hint.textContent = gameState.rollCount === 0 ? "Nhấn Đổ xúc xắc" : "Bấm vào xúc xắc để Giữ/Bỏ giữ rồi Đổ tiếp hoặc Chốt";
+        pending.textContent = current.char.id === "sid" && !gameState.sidUsedThisTurn ? "💡 Kỹ năng Sid Ketchum: Có thể bấm vào 1 người chơi để hồi 1 máu trước khi chốt." : "";
+      } else if (gameState.phase === "RESOLVE" && activeDie) {
+        const faceObj = DICE_FACES.find(f => f.id === activeDie.face);
+        hint.textContent = `Đang dùng: ${faceObj.icon} ${faceObj.label}`;
+        pending.innerHTML = validTargets.length === 0 ? `Không có mục tiêu hợp lệ cho mặt này. <button class="btn-small" onclick="skipCurrentDie()">Bỏ qua viên này</button>` : "👉 Bấm vào thẻ người chơi viền đỏ nhấp nháy trên bàn để áp dụng!";
+      } else { hint.textContent = "Đã dùng xong xúc xắc!"; pending.textContent = "Nhấn 'Kết thúc lượt' để chuyển sang người tiếp theo."; }
+    }
+
+    function skipCurrentDie() { if (gameState.selectedDieIndex !== null) { gameState.dice[gameState.selectedDieIndex].used = true; selectNextUnusedDie(); updateUI(); } }
+    function toggleMySecretRole() { const current = gameState.players[gameState.currentTurnIndex]; const target = !current.isAI ? current : gameState.players.find(p => !p.isAI); if (target) alert(`Vai trò của ${target.name}: ${ROLE_INFO[target.role].name}\n\n${ROLE_INFO[target.role].desc}`); }
+    function addLog(text) { const log = document.getElementById("game-log"); const item = document.createElement("div"); item.className = "log-entry"; item.textContent = text; log.prepend(item); }
+    renderSeatConfig();
+  </script>
+</body>
+</html>
