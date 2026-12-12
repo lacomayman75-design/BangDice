@@ -494,16 +494,15 @@
       const isRose = attacker.char.id === "rose";
       const isCalamity = attacker.char.id === "calamity";
 
-      if (isCalamity) {
-
-      } else if (dieFace === "bull1") {
+       if (isCalamity) {
         distances = isRose ? new Array(2, 3) : new Array(1, 2);
-
-
+      } else if (dieFace === "bull1") {
         distances = [isRose ? 2 : 1];
       } else if (dieFace === "bull2") {
         distances = [isRose ? 3 : 2];
       }
+
+
 
       const targetIds = new Set();
       distances.forEach(dist => {
