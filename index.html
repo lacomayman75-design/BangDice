@@ -76,8 +76,19 @@
     <div class="western-panel setup-box">
       <h1>🤠 BANG! THE DICE GAME</h1>
       <p class="subtitle">Giả lập Boardgame Miền Tây • Đấu AI &amp; Nhiều Người Chơi</p>
+      
+
+
       <div class="setup-controls">
-        <label>Số lượng người chơi:
+        <label>Chế độ chơi:
+          <select id="game-mode" onchange="onModeChange()">
+            <option value="standard" selected>🤠 Chế độ Chuẩn (4–8 Người)</option>
+            <option value="duel">⚔️ Mini Mode: Đấu Tay Đôi Sinh Tử (1v1 - 10 Máu)</option>
+            <option value="loop3">🔄 Mini Mode: Luật 3 Người Xoay Vòng (Lật ngửa vai trò)</option>
+            <option value="arrowstorm">🌪️ Mini Mode: Bão Tên (Chỉ 5 Mũi tên trên bàn)</option>
+          </select>
+        </label>
+        <label id="count-wrapper">Số lượng người chơi:
           <select id="player-count" onchange="renderSeatConfig()">
             <option value="4">4 Người (1 Sheriff, 2 Outlaw, 1 Renegade)</option>
             <option value="5" selected>5 Người (1 Sheriff, 1 Deputy, 2 Outlaw, 1 Renegade)</option>
@@ -87,10 +98,14 @@
           </select>
         </label>
         <div class="quick-presets">
-          <button type="button" class="btn-secondary" onclick="applyPreset('ai')">Chế độ 1 Người vs AI</button>
-          <button type="button" class="btn-secondary" onclick="applyPreset('pvp')">Chế độ Nhiều Người (Pass &amp; Play)</button>
+          <button type="button" class="btn-secondary" onclick="applyPreset('ai')">1 Người vs AI</button>
+          <button type="button" class="btn-secondary" onclick="applyPreset('pvp')">Nhiều Người (Pass &amp; Play)</button>
         </div>
       </div>
+
+
+
+
       <div id="seats-container" class="seats-grid"></div>
       <button type="button" class="btn-primary btn-large" onclick="startGame()">🔫 BẮT ĐẦU VÁN ĐẤU</button>
     </div>
@@ -119,10 +134,27 @@
         <span class="badge-arrows">🏹 Mũi tên trên bàn: <strong id="board-arrows">9</strong> / 9</span>
         <span class="badge-turn">Lượt của: <strong id="current-turn-name">-</strong></span>
       </div>
-      <div class="top-actions">
+
+
+
+           <div class="top-actions">
+        <button type="button" class="btn-small" onclick="openRulesModal()">📖 Luật &amp; Nhân vật</button>
         <button type="button" class="btn-small" onclick="toggleMySecretRole()">🕵️ Soi lại vai trò của tôi</button>
         <button type="button" class="btn-small btn-danger" onclick="resetToSetup()">🔄 Ván mới</button>
       </div>
+
+
+  <div id="rules-modal" class="modal hidden">
+    <div class="western-panel modal-content" style="max-width: 720px; max-height: 85vh; overflow-y: auto; text-align: left;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="color:#f6c453;">📖 Tóm Tắt Luật &amp; 16 Nhân Vật</h2>
+        <button type="button" class="btn-small btn-danger" onclick="closeRulesModal()">✖ Đóng</button>
+      </div>
+      <div id="rules-modal-body" style="font-size:0.88rem; line-height:1.45;"></div>
+    </div>
+  </div>
+
+
     </header>
 
     <section id="players-board" class="players-grid"></section>
@@ -252,13 +284,22 @@
     function shuffle(arr) {
       return [...arr].sort(() => Math.random() - 0.5);
     }
-    function startGame() {
+
+
+       function startGame() {
+      const mode = document.getElementById("game-mode").value;
       const count = parseInt(document.getElementById("player-count").value, 10);
+
+      ROLE_DISTRIBUTIONS[2] = ["Sheriff", "Renegade"];
+      ROLE_DISTRIBUTIONS[3] = ["Deputy", "Outlaw", "Renegade"];
+
       const roles = shuffle(ROLE_DISTRIBUTIONS[count]);
       const chars = shuffle(CHARACTERS).slice(0, count);
 
+      gameState.mode = mode;
       gameState.players = [];
-      gameState.boardArrows = 9;
+      gameState.maxBoardArrows = mode === "arrowstorm" ? 5 : 9;
+      gameState.boardArrows = gameState.maxBoardArrows;
       gameState.gameOver = false;
       document.getElementById("game-log").innerHTML = "";
       document.getElementById("gameover-modal").classList.add("hidden");
@@ -268,13 +309,17 @@
         const isAI = document.getElementById(`seat-type-${i}`).value === "ai";
         const role = roles[i];
         const char = chars[i];
-        const maxHp = role === "Sheriff" ? char.hp + 2 : char.hp;
+        const maxHp = (role === "Sheriff" || mode === "duel") ? char.hp + 2 : char.hp;
 
         gameState.players.push({ id: i, name, isAI, role, char, hp: maxHp, maxHp, arrows: 0, alive: true });
       }
 
-      gameState.currentTurnIndex = gameState.players.findIndex(p => p.role === "Sheriff");
-      gameState.privacyQueue = gameState.players.filter(p => !p.isAI).map(p => p.id);
+      gameState.currentTurnIndex = mode === "loop3"
+        ? gameState.players.findIndex(p => p.role === "Deputy")
+        : gameState.players.findIndex(p => p.role === "Sheriff");
+
+      // Chế độ 3 người lật ngửa tất cả vai trò nên vào thẳng bàn đấu
+      gameState.privacyQueue = mode === "loop3" ? [] : gameState.players.filter(p => !p.isAI).map(p => p.id);
 
       if (gameState.privacyQueue.length > 0) {
         switchScreen("privacy-screen");
@@ -283,6 +328,7 @@
         beginMatch();
       }
     }
+
 
     function prepareNextPrivacyScreen() {
       const nextId = gameState.privacyQueue[0];
@@ -308,12 +354,21 @@
       if (gameState.privacyQueue.length > 0) prepareNextPrivacyScreen();
       else beginMatch();
     }
-    function beginMatch() {
+
+
+      function beginMatch() {
       switchScreen("game-screen");
-      const sheriff = gameState.players[gameState.currentTurnIndex];
-      addLog(`🤠 Ván đấu bắt đầu! ${sheriff.name} là Cảnh sát trưởng (${sheriff.maxHp} máu) và đi trước.`);
+      const firstPlayer = gameState.players[gameState.currentTurnIndex];
+      if (gameState.mode === "loop3") {
+        addLog(`🔄 Chế độ 3 Người Xoay Vòng: Deputy diệt Renegade → Renegade diệt Outlaw → Outlaw diệt Deputy. ${firstPlayer.name} đi trước!`);
+      } else {
+        addLog(`🤠 Ván đấu bắt đầu! ${firstPlayer.name} (${ROLE_INFO[firstPlayer.role].name}, ${firstPlayer.maxHp} máu) đi trước.`);
+      }
       startTurn();
     }
+
+
+
 
     function switchScreen(screenId) {
       document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
@@ -420,7 +475,8 @@
           }
           target.arrows = 0;
         });
-        gameState.boardArrows = 9;
+               gameState.boardArrows = gameState.maxBoardArrows || 9;
+
       }
     }
     function startResolvePhase() {
@@ -476,7 +532,7 @@
 
 
 
-    function getValidTargets(attacker, dieFace) {
+        function getValidTargets(attacker, dieFace) {
       const alivePlayers = gameState.players.filter(p => p.alive);
       if (dieFace === "beer") return alivePlayers;
       if (dieFace === "gatling" && attacker.char.id === "kit") {
@@ -494,7 +550,7 @@
       const isRose = attacker.char.id === "rose";
       const isCalamity = attacker.char.id === "calamity";
 
-       if (isCalamity) {
+      if (isCalamity) {
         distances = isRose ? new Array(2, 3) : new Array(1, 2);
       } else if (dieFace === "bull1") {
         distances = [isRose ? 2 : 1];
@@ -502,11 +558,12 @@
         distances = [isRose ? 3 : 2];
       }
 
-
-
       const targetIds = new Set();
       distances.forEach(dist => {
-        const effectiveDist = dist >= n ? 1 : dist;
+        let effectiveDist = dist;
+        if (n <= 3) effectiveDist = 1;
+        else if (dist >= n) effectiveDist = dist % n;
+
         const leftIdx = (myPos - effectiveDist + n) % n;
         const rightIdx = (myPos + effectiveDist) % n;
         if (alivePlayers[leftIdx].id !== attacker.id) targetIds.add(alivePlayers[leftIdx].id);
@@ -518,11 +575,15 @@
 
 
 
+
     function onPlayerCardClick(targetId) {
       const p = gameState.players[gameState.currentTurnIndex];
       if (p.isAI || gameState.gameOver) return;
 
-      if (gameState.phase === "ROLL" && p.char.id === "sid" && !gameState.sidUsedThisTurn) {
+
+
+      if (gameState.phase === "ROLL" && gameState.rollCount === 0 && p.char.id === "sid" && !gameState.sidUsedThisTurn) {
+
         const target = gameState.players[targetId];
         if (target.alive) {
           healPlayer(target, 1);
@@ -622,12 +683,23 @@
       target.hp = Math.min(target.maxHp, target.hp + amount);
     }
 
-    function checkWinCondition() {
+
+
+
+       function checkWinCondition() {
       if (gameState.gameOver) return;
-      const sheriff = gameState.players.find(p => p.role === "Sheriff");
       const alive = gameState.players.filter(p => p.alive);
 
-      if (!sheriff.alive) {
+      // Luật thắng cho chế độ 3 người xoay vòng
+      if (gameState.mode === "loop3") {
+        if (alive.length === 1) {
+          endGame(`🏆 ${alive[0].name.toUpperCase()} CHIẾN THẮNG!`, `${alive[0].name} (${ROLE_INFO[alive[0].role].name}) là người trụ lại cuối cùng!`);
+        }
+        return;
+      }
+
+      const sheriff = gameState.players.find(p => p.role === "Sheriff");
+      if (!sheriff || !sheriff.alive) {
         if (alive.length === 1 && alive[0].role === "Renegade") {
           endGame("🎭 KẺ PHẢN BỘI CHIẾN THẮNG!", `${alive[0].name} là người sống sót duy nhất sau khi hạ gục tất cả!`);
         } else {
@@ -641,6 +713,7 @@
         endGame("⭐ PHE CẢNH SÁT (SHERIFF & DEPUTY) CHIẾN THẮNG!", "Toàn bộ Tội phạm và Kẻ phản bội đã bị quét sạch khỏi thị trấn!");
       }
     }
+
 
     function endGame(title, desc) {
       gameState.gameOver = true;
@@ -800,6 +873,57 @@
     function skipCurrentDie() { if (gameState.selectedDieIndex !== null) { gameState.dice[gameState.selectedDieIndex].used = true; selectNextUnusedDie(); updateUI(); } }
     function toggleMySecretRole() { const current = gameState.players[gameState.currentTurnIndex]; const target = !current.isAI ? current : gameState.players.find(p => !p.isAI); if (target) alert(`Vai trò của ${target.name}: ${ROLE_INFO[target.role].name}\n\n${ROLE_INFO[target.role].desc}`); }
     function addLog(text) { const log = document.getElementById("game-log"); const item = document.createElement("div"); item.className = "log-entry"; item.textContent = text; log.prepend(item); }
+
+
+    function onModeChange() {
+      const mode = document.getElementById("game-mode").value;
+      const countSelect = document.getElementById("player-count");
+      if (mode === "duel") {
+        countSelect.innerHTML = `<option value="2" selected>2 Người (1 Sheriff vs 1 Renegade)</option>`;
+      } else if (mode === "loop3") {
+        countSelect.innerHTML = `<option value="3" selected>3 Người (Deputy → Renegade → Outlaw)</option>`;
+      } else {
+        countSelect.innerHTML = `
+          <option value="4">4 Người (1 Sheriff, 2 Outlaw, 1 Renegade)</option>
+          <option value="5" selected>5 Người (1 Sheriff, 1 Deputy, 2 Outlaw, 1 Renegade)</option>
+          <option value="6">6 Người (1 Sheriff, 1 Deputy, 3 Outlaw, 1 Renegade)</option>
+          <option value="7">7 Người (1 Sheriff, 2 Deputy, 3 Outlaw, 1 Renegade)</option>
+          <option value="8">8 Người (1 Sheriff, 2 Deputy, 3 Outlaw, 2 Renegade)</option>`;
+      }
+      renderSeatConfig();
+    }
+
+    function openRulesModal() {
+      const body = document.getElementById("rules-modal-body");
+      const charListHtml = CHARACTERS.map(c => `<div style="margin-bottom:6px; border-bottom:1px solid #4a2e18; padding-bottom:4px;"><strong style="color:#f6c453;">${c.name} (${c.hp} máu):</strong> ${c.skill}</div>`).join("");
+      body.innerHTML = `
+        <h3 style="color:#ffd166; margin-bottom:6px;">1. Ý nghĩa 6 mặt xúc xắc</h3>
+        <ul style="margin-left:18px; margin-bottom:12px;">
+          <li><strong>🏹 Mũi tên:</strong> Lấy ngay 1 mũi tên (vẫn được đổ lại). Hết mũi tên trên bàn thì Người da đỏ tấn công (mất máu bằng số mũi tên đang giữ).</li>
+          <li><strong>🧨 Thuốc nổ:</strong> Không được đổ lại. Đủ 3 viên mất 1 máu và dừng đổ ngay.</li>
+          <li><strong>🎯 Hồng tâm 1 / 🔭 Hồng tâm 2:</strong> Bắn người cách 1 hoặc 2 vị trí trái/phải.</li>
+          <li><strong>🍺 Bia:</strong> Hồi 1 máu cho bản thân hoặc người khác.</li>
+          <li><strong>🔫 Súng máy (Gatling):</strong> Đủ 3 mặt bắn 1 sát thương tất cả người khác &amp; xả hết mũi tên của mình.</li>
+        </ul>
+        <h3 style="color:#ffd166; margin-bottom:6px;">2. Điều kiện thắng</h3>
+        <ul style="margin-left:18px; margin-bottom:12px;">
+          <li><strong>Cảnh sát trưởng &amp; Phó:</strong> Diệt hết Tội phạm &amp; Kẻ phản bội.</li>
+          <li><strong>Tội phạm:</strong> Hạ gục Cảnh sát trưởng.</li>
+          <li><strong>Kẻ phản bội:</strong> Sống sót duy nhất cuối cùng.</li>
+        </ul>
+        <h3 style="color:#ffd166; margin-bottom:6px;">3. Danh sách 16 Nhân vật</h3>
+        ${charListHtml}
+      `;
+      document.getElementById("rules-modal").classList.remove("hidden");
+    }
+
+    function closeRulesModal() {
+      document.getElementById("rules-modal").classList.add("hidden");
+    }
+
+
+
+
     renderSeatConfig();
   </script>
 </body>
