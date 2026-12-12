@@ -822,9 +822,14 @@
         const card = document.createElement("div");
         card.className = `player-card ${p.id === current.id ? "active-turn" : ""} ${!p.alive ? "dead" : ""} ${isTargetable ? "targetable" : ""}`;
         card.onclick = () => onPlayerCardClick(p.id);
-        const roleDisplay = p.role === "Sheriff" || !p.alive || gameState.gameOver
+
+
+
+        const roleDisplay = p.role === "Sheriff" || gameState.mode === "loop3" || !p.alive || gameState.gameOver
           ? `<span class="p-role-tag ${p.role === "Sheriff" ? "sheriff" : ""}">${ROLE_INFO[p.role].name}</span>`
           : `<span class="p-role-tag">Vai trò ẩn</span>`;
+
+
         card.innerHTML = `<div class="p-header"><span>${p.isAI ? "🤖" : "👤"} ${p.name}</span>${roleDisplay}</div><div class="p-char">${p.char.name}</div><div class="p-stats"><span>❤️ ${p.hp}/${p.maxHp}</span><span>🏹 ${p.arrows}</span></div><div class="p-skill">${p.char.skill}</div>`;
         board.appendChild(card);
       });
